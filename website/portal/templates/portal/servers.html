@@ -1,0 +1,23 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}Your servers - Guardian{% endblock %}
+{% block content %}
+<div class="top"><div><h1>Your servers</h1>{% if current and current.active %}<p class="sub">{{ servers|length }} of {{ current.plan_info.servers }} in {{ current.plan_info.name }}</p>{% endif %}</div>
+  {% if servers and room > 0 %}<a class="button main" href="{% url 'add_server' %}">Add a server</a>{% elif servers %}<a class="button" href="{% url 'plans' %}">Change plan to add more</a>{% endif %}</div>
+{% if servers %}
+<div class="fleet" id="fleet">
+  {% for s in servers %}<a href="{% url 'server' s.pk %}">
+    <div><strong><span class="dot {% if not s.live %}off{% elif s.serious %}high{% else %}good{% endif %}"></span>{{ s.name }}</strong>
+      <small>{% if not s.covered %}Not covered by your plan{% elif s.locked %}Locked down{% elif s.live %}On guard{% elif s.seen %}Not heard from since {{ s.seen|date:"j M, H:i" }} UTC{% else %}Connected, first report on its way{% endif %}</small></div>
+    <div class="figure"><b>{{ s.state.attacks|default:0 }}</b><small>attack events today</small></div>
+    <div class="figure"><b>{{ s.state.blocked|default:0 }}</b><small>blocked now</small></div>
+    <div class="figure"><b>{{ s.serious }}</b><small>serious today</small></div>
+    <div><small>{% if s.newest %}Latest: {{ s.newest.title }}{% else %}No incidents yet{% endif %}</small></div>
+  </a>{% endfor %}
+</div>
+{% elif current and current.active %}
+<div class="empty"><h2>No server yet</h2><p>Add one and you get a line to paste on it. It takes about five minutes.</p><a class="button main" href="{% url 'add_server' %}">Add a server</a></div>
+{% else %}
+<div class="empty"><h2>First, choose a plan</h2><p>Then you connect your first server.</p><a class="button main" href="{% url 'plans' %}">See the plans</a></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/inside.js' %}"></script>{% endblock %}

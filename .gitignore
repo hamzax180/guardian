@@ -6,3 +6,5 @@ venv/
 secrets.env
 .env
 *.token
+# the database and collected files of the website
+website/data/

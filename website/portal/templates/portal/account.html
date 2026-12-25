@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+{% block title %}Account - Guardian{% endblock %}
+{% block content %}
+<h1>Account</h1><p class="sub">{{ user.email }}</p>
+<section><h2>Your plan</h2>
+  {% if current and current.active %}
+  <p class="sub">{{ current.plan_info.name }}, {{ sign }}{{ current.plan_info.price }} a month. {{ used }} of {{ current.plan_info.servers }} server{{ current.plan_info.servers|pluralize }} used.
+    {% if current.practice %}This is a practice plan.{% elif current.renews %}{% if current.ends %}Ends{% else %}Renews{% endif %} on {{ current.renews|date:"j F Y" }}.{% endif %}
+    {% if current.status == "past_due" %}<br><span class="wrong">The last payment did not work. Update your card.</span>{% endif %}</p>
+  <div class="row line"><a class="button" href="{% url 'plans' %}">Change plan</a>
+    {% if current.practice %}<form method="post" action="{% url 'cancel_practice' %}">{% csrf_token %}<button>End the practice plan</button></form>
+    {% elif pays %}<a class="button" href="{% url 'billing' %}">Card, invoices and cancelling</a>{% endif %}</div>
+  {% else %}<p class="sub">You have no plan. Servers you connected before keep protecting themselves.</p><div class="line"><a class="button main" href="{% url 'plans' %}">Choose a plan</a></div>{% endif %}
+</section>
+<section><h2>Password</h2><div class="line"><a class="button" href="{% url 'password' %}">Change your password</a></div></section>
+{% endblock %}

@@ -1,0 +1,11 @@
+<div class="plans">
+  {% for plan in plans %}<article{% if current and current.active and current.plan == plan.id %} class="mine"{% endif %}>
+    <h3>{{ plan.name }}</h3>
+    <p class="who">{{ plan.who }}</p>
+    <p class="price">{{ sign }}{{ plan.price }}<span> a month</span></p>
+    <p class="size">{{ plan.servers }} server{{ plan.servers|pluralize }}</p>
+    {% if current and current.active and current.plan == plan.id %}<p class="yours">Your plan</p>
+    {% elif user.is_authenticated %}<form method="post" action="{% url 'choose' plan.id %}">{% csrf_token %}<button class="button main">{% if current and current.active %}Change to{% else %}Choose{% endif %} {{ plan.name }}</button></form>
+    {% else %}<a class="button main" href="{% url 'signup' %}?plan={{ plan.id }}">Choose {{ plan.name }}</a>{% endif %}
+  </article>{% endfor %}
+</div>

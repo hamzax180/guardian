@@ -1,0 +1,100 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}Guardian: the guard that lives on your server{% endblock %}
+{% block kind %}home{% endblock %}
+{% block content %}
+<section class="hero" id="hero">
+  <canvas id="robot" role="img" aria-label="The Commander, the robot that leads Guardian's AI defenders"></canvas>
+  <div class="claim">
+    <h1><span>It lives on your server.</span> <span>It never sleeps.</span></h1>
+    <p class="lead">Guardian watches everything that reaches your Linux server, blocks attackers by itself, and tells you in plain words what happened.</p>
+    <p class="row"><a class="button main" href="{% url 'signup' %}">Protect a server</a><a class="button" href="#plans">See the plans</a></p>
+  </div>
+  <div class="range">
+    <div class="triggers" role="group" aria-labelledby="try">
+      <h2 id="try">Attack it</h2>
+      <button type="button" data-attack="sqli" aria-pressed="false">SQL injection</button>
+      <button type="button" data-attack="guess" aria-pressed="false">Password guessing</button>
+      <button type="button" data-attack="shell" aria-pressed="false">Remote control</button>
+      <button type="button" data-attack="ransom" aria-pressed="false">Ransomware</button>
+    </div>
+    <ol class="readout" id="readout" aria-live="polite">
+      <li class="threat"><span>The server sees</span><code id="sees">Pick an attack to see what happens. This is an example, not a live server.</code></li>
+      <li><span>Guardian does</span><b id="does">Waits and watches.</b></li>
+      <li><span>You are told</span><q id="told">Nothing. No news is good news.</q></li>
+    </ol>
+  </div>
+</section>
+
+<section id="stops">
+  <h2 class="big">What it stops, and what you get told</h2>
+  <div class="posts">
+    {% for post in posts %}<div>
+      <h3>{{ post.name }}</h3>
+      <dl>{% for threat, answer, acts in post.rows %}<div><dt>{{ threat }}</dt><dd class="{{ acts|yesno:'acts,tells' }}">{{ answer }}</dd></div>{% endfor %}</dl>
+    </div>{% endfor %}
+  </div>
+  <p class="key"><span class="acts">Guardian acts by itself</span><span class="tells">You are told, with a button where one helps</span></p>
+</section>
+
+<section id="defenders" class="split">
+  <div>
+    <h2 class="big">Attackers lie. So the AI never holds the keys.</h2>
+    <p class="lead">Fixed rules do the blocking, in seconds, with or without AI. For a serious attack, a team of AIs works out what happened and whether anyone got in.</p>
+  </div>
+  <ol class="team">
+    <li><h3>Detectives</h3><p>Up to four look at once: the website, the server, the network, and the attacker's past.</p></li>
+    <li><h3>The critic</h3><p>Tries to prove them wrong. A claim only counts if the check behind it was really made.</p></li>
+    <li><h3>The Commander</h3><p>Weighs it all and tells you what to do now. You press the button.</p></li>
+  </ol>
+  <p class="aside">You choose Claude or DeepSeek and use your own key, so you pay them directly. Daily limits cap the cost, and you can turn the AI off.</p>
+</section>
+
+<section id="connects">
+  <h2 class="big">Nobody gets a way in. Not even us.</h2>
+  <p class="lead">Your server calls our website over an encrypted connection. We cannot call your server, and we never ask for its password.</p>
+  <svg class="wire" viewBox="0 0 960 190" role="img" aria-label="The server calls the website. Nothing connects to the server from outside.">
+    <rect class="box" x="1" y="35" width="250" height="120" rx="3"/><text class="name" x="26" y="86">Your server</text><text x="26" y="114">Guardian runs here</text>
+    <rect class="box" x="709" y="35" width="250" height="120" rx="3"/><text class="name" x="734" y="86">This website</text><text x="734" y="114">You look here</text>
+    <path class="out" d="M251 78H700"/><path class="head" d="M692 70l12 8-12 8"/><text x="480" y="60" text-anchor="middle">Calls out, encrypted</text>
+    <circle class="pulse" r="4" cx="251" cy="78"/><circle class="pulse two" r="4" cx="251" cy="78"/>
+    <path class="shut" d="M700 118H285"/><path class="cross" d="M262 107l22 22M284 107l-22 22"/><text x="480" y="146" text-anchor="middle">We cannot call in</text>
+  </svg>
+  <svg class="wire tall" viewBox="0 0 330 330" role="img" aria-label="The server calls the website. Nothing connects to the server from outside.">
+    <rect class="box" x="1" y="1" width="328" height="86" rx="3"/><text class="name" x="22" y="42">Your server</text><text x="22" y="67">Guardian runs here</text>
+    <rect class="box" x="1" y="243" width="328" height="86" rx="3"/><text class="name" x="22" y="284">This website</text><text x="22" y="309">You look here</text>
+    <path class="out" d="M40 87V234"/><path class="head" d="M32 227l8 12 8-12"/><text x="58" y="142">Calls out, encrypted</text>
+    <path class="shut" d="M290 243V122"/><path class="cross" d="M279 97l22 22M301 97l-22 22"/><text x="272" y="200" text-anchor="end">We cannot call in</text>
+  </svg>
+  <ol class="steps">
+    <li><h3>Add a server</h3><p>Give it a name on this website. You get one line to copy. It works once, for one hour.</p></li>
+    <li><h3>Paste the line on the server</h3><p>It installs Guardian and connects it. You open no ports.</p></li>
+    <li><h3>Watch it here</h3><p>All your servers on one page: what attacked, what was blocked, and whether anyone got in.</p></li>
+  </ol>
+  <div class="ledger">
+    <div><h3>What your server sends</h3><ul><li>How many attacks and visits there were</li><li>Incidents of medium severity or higher: what happened, the attacker's address, and the AI's explanation</li><li>Which guards are working, and which addresses are blocked</li></ul></div>
+    <div><h3>What it never sends</h3><ul><li>Passwords and keys</li><li>Your files and databases</li><li>Your log files</li></ul></div>
+    <div><h3>What this website can ask it to do</h3><ul><li>Block or unblock an address</li><li>Start or end a lockdown</li><li>Nothing else, and only if you allowed it when you connected the server</li></ul></div>
+  </div>
+  <p class="aside">If this website is down, or your plan ends, Guardian keeps protecting your server. Only the view here stops.</p>
+</section>
+
+<section id="plans">
+  <h2 class="big">Every plan has everything. You pay per server.</h2>
+  {% include "portal/plan_list.html" %}
+</section>
+
+<section id="limits" class="split">
+  <div><h2 class="big">What it cannot do</h2><p class="lead">You should know this before you pay.</p></div>
+  <dl class="limits">
+    <div><dt>Stop every attack</dt><dd>It makes breaking in much harder. You still need updates, SSH keys and backups in another place.</dd></div>
+    <div><dt>Absorb a huge flood of traffic</dt><dd>That has to be stopped before it reaches your server, for example by Cloudflare.</dd></div>
+    <div><dt>Repair unsafe code</dt><dd>It hides a hole in your website from attackers. Somebody still has to fix the hole.</dd></div>
+    <div><dt>Save every file from ransomware</dt><dd>The first ten or so are lost before it is sure. Guardian does not make backups.</dd></div>
+    <div><dt>Run on a tiny server with everything on</dt><dd>Plan for 4 GB of memory. On a smaller one, the installer leaves out the heavy parts.</dd></div>
+  </dl>
+</section>
+
+<section class="last"><h2 class="big">Put a guard on it.</h2><a class="button main" href="{% url 'signup' %}">Protect a server</a></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/home.js' %}"></script>
+<script src="{% static 'agent/shapes.js' %}" defer></script><script src="{% static 'agent/robot.js' %}" defer></script><script src="{% static 'portal/stage.js' %}" defer></script>{% endblock %}

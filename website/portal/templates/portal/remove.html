@@ -1,0 +1,7 @@
+{% extends "portal/base.html" %}
+{% block title %}Disconnect {{ server.name }} - Guardian{% endblock %}
+{% block content %}
+<div class="sheet"><h1>Disconnect {{ server.name }}?</h1>
+  <p>This website forgets the server and deletes what it sent. Guardian stays installed and keeps protecting it.</p>
+  <form method="post" class="fields">{% csrf_token %}<button class="danger">Disconnect it</button><a class="button" href="{% url 'server' server.pk %}">Keep it</a></form></div>
+{% endblock %}

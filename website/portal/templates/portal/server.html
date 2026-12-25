@@ -1,0 +1,9 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}{{ server.name }} - Guardian{% endblock %}
+{% block content %}
+<p><a href="{% url 'servers' %}">All servers</a></p>
+<div id="live" data-from="{% url 'server_live' server.pk %}">{% include "portal/server_live.html" %}</div>
+<section><h2>This server</h2><p class="sub">{{ server.host }}, Guardian {{ server.version }}, connected on {{ server.joined|date:"j F Y" }}. Its own dashboard shows more: run <span class="ip">sudo guardian dashboard</span> there.</p>
+  <div class="line"><a class="button small" href="{% url 'remove' server.pk %}">Disconnect this server</a></div></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/inside.js' %}"></script>{% endblock %}

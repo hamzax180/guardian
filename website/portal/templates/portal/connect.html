@@ -1,0 +1,17 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}Connect {{ code.name }} - Guardian{% endblock %}
+{% block content %}
+<div class="sheet wide">
+  <h1>Connect {{ code.name }}</h1>
+  <ol class="guide">
+    <li><h2>1. Log in to your server and keep that window open</h2><p>Take a snapshot first, if your host offers one.</p></li>
+    <li><h2>2. Paste this line there</h2>
+      <div class="line"><code id="line">{{ new }}</code><button type="button" data-copy="line">Copy</button></div>
+      <p>If it says <span class="ip">sudo: command not found</span>, log in as root and leave out the word sudo.</p>
+      <p>It installs Guardian and connects it. It works once, until {{ code.expires|date:"H:i" }} UTC. {% if code.may_act %}You will be able to block and lock down from this website.{% else %}This website will only be able to look.{% endif %}</p>
+      <details><summary>Guardian is already on that server</summary><div class="line"><code id="line2">{{ existing }}</code><button type="button" data-copy="line2">Copy</button></div></details></li>
+    <li><h2>3. Wait for its first call</h2><p class="wait" id="wait" data-ask="{% url 'joined' code.pk %}" role="status"><span class="dot off"></span><span>Waiting for your server. This page moves on by itself.</span></p></li>
+  </ol>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/inside.js' %}"></script>{% endblock %}

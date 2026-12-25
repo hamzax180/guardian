@@ -1,0 +1,10 @@
+{% extends "portal/base.html" %}
+{% block title %}Practice payment - Guardian{% endblock %}
+{% block content %}
+<div class="sheet">
+  <h1>Practice payment</h1>
+  <p>On the real website, Stripe's payment page opens here and asks for a card. This is practice: no card, no money.</p>
+  <dl class="limits"><div><dt>{{ plan.name }}, {{ plan.servers }} server{{ plan.servers|pluralize }}</dt><dd>{{ sign }}{{ plan.price }} a month</dd></div></dl>
+  <form method="post" class="fields">{% csrf_token %}<button class="button main">Start the practice plan</button></form>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+django>=5.2,<5.3
+gunicorn>=23
+stripe>=12
+whitenoise>=6.7

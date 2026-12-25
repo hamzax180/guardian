@@ -1,0 +1,24 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ title }} - Guardian{% endblock %}
+{% block content %}
+<div class="sheet">
+  <h1>{{ title }}</h1>
+  {% if validlink is False %}<p>This link was used before or is older than an hour. <a href="{% url 'forgot' %}">Send a new one</a></p>
+  {% else %}
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  <form method="post" class="fields">{% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div{% if field.widget_type == "checkbox" %} class="tick"{% endif %}>
+      {% if field.widget_type == "checkbox" %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
+      {% if field.help_text and field.name != "new_password1" %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}
+    </div>{% endfor %}
+    <button class="button main">{{ button }}</button>
+  </form>
+  {% if practice and other %}<form method="post" action="{% url 'practice_client' %}" class="fields">{% csrf_token %}<button>Look around as a practice client</button></form>{% endif %}
+  {% if other == "signin" %}<p>Already have an account? <a href="{% url 'login' %}">Sign in</a></p>{% endif %}
+  {% if other == "signup" %}<p>New here? <a href="{% url 'signup' %}">Create an account</a></p><p><a href="{% url 'forgot' %}">Forgot your password?</a></p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

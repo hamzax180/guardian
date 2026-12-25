@@ -1,0 +1,6 @@
+Someone asked for a new password for your Guardian account.
+
+Open this link within one hour to choose one:
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Was it not you? Then do nothing. Your password stays the same.
