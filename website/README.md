@@ -34,10 +34,23 @@ end a lockdown. Each server decides for itself whether it accepts them, and a re
 |---|---|
 | `portal/plans.py` | Names, prices and number of servers of each plan |
 | `portal/views.py` | The pages, and what the homepage claims |
+| `portal/accounts.py` | Signing up, the email check, signing in, passwords |
+| `portal/twostep.py` | Codes for two-step login, and backup codes |
 | `portal/billing.py` | Plans and Stripe |
 | `portal/link.py` | What the servers of clients call and download |
 | `portal/guard.py` | Slows down guessing of passwords and codes |
 | `../guardian/link.py` | The other end, on the client's server |
+
+## Signing in
+
+- **Email check:** a new account can look around, but it can only choose a plan or connect a server after its owner opens the
+  link we mailed and presses the button. The link works for a day.
+- **Two-step login:** each client can turn it on under Account, with any authenticator app. They get ten backup codes for when
+  the phone is gone. It is their choice; the servers page reminds them until it is on.
+- **A client lost the phone and the backup codes:** make sure it is really them, for example by calling a number you already
+  had. Then run `python manage.py two_step_off EMAIL`. The owner of the account gets a mail about it.
+- **Never change `SITE_SECRET_KEY` on a running website.** Half of every two-step secret is made from it, so with a new one no
+  app and no backup code fits any more. Keep a copy of it apart from the copies of the database.
 
 ## Going live
 
@@ -47,13 +60,13 @@ You need a server, a domain name, and a Stripe account.
 
 | Name | Value |
 |---|---|
-| `SITE_SECRET_KEY` | A long random text: `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `SITE_SECRET_KEY` | A long random text, never changed later: `python -c "import secrets; print(secrets.token_urlsafe(64))"` |
 | `SITE_URL` | `https://your-domain` |
 | `SITE_DATA` | A folder for the database, outside this one. Back it up. |
 | `SITE_BEHIND_PROXY` | `1` when nginx or Caddy stands in front, as below |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | From your Stripe account, see step 3 |
 | `SITE_CURRENCY`, `SITE_CURRENCY_SIGN` | For example `eur` and `€`. Without them: `usd` and `$` |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Your mail service, for forgotten passwords |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Your mail service. Without it nobody can confirm an address or get a new password. |
 
 **2. Start it.**
 
@@ -79,8 +92,8 @@ the folder above this one.
 
 ## Still missing before you sell it
 
-- Two-step login. A client's account can lock down their servers, so a password alone is thin.
-- Checking that a new account's email address is real.
 - Terms, a privacy page, and an agreement about handling client data. Attackers' addresses count as personal data in the EU.
 - Alerts from this website when a server goes silent. Today the page shows it, but nobody is told.
+- Guardian on a client's server does not spare this website's own address. If an attack ever comes from the same address, for
+  example through a shared proxy, it is blocked, and that server stays silent here until the block ends. It stays protected.
 - A signature on the download, so that a break-in at this website cannot send clients a changed Guardian.
