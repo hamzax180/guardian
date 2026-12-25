@@ -10,9 +10,11 @@ urlpatterns = [
     path("confirm", accounts.confirm, name="confirm"),
     path("confirm/<str:token>", accounts.confirm_link, name="confirm_link"),
     path("login", accounts.SignIn.as_view(), name="login"),
+    path("login/code", accounts.second_step, name="second_step"),
     path("practice-client", accounts.practice_client, name="practice_client"),
     path("logout", auth.LogoutView.as_view(), name="logout"),
     path("account", views.account, name="account"),
+    path("account/two-step", accounts.two_step, name="two_step"),
     path("account/password", accounts.NewPassword.as_view(), name="password"),
     path("forgot", auth.PasswordResetView.as_view(
         template_name=FORM, email_template_name="portal/forgot_mail.txt", subject_template_name="portal/forgot_subject.txt",

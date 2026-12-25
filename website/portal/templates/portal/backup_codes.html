@@ -1,0 +1,12 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}Backup codes - Guardian{% endblock %}
+{% block content %}
+<div class="sheet">
+  <h1>{% if first %}Two-step login is on{% else %}New backup codes{% endif %}</h1>
+  <p>Keep these ten codes somewhere safe, and not on your phone. When the phone is gone, each of them signs you in once. {% if not first %}The old ones no longer work. {% endif %}You see them only now.</p>
+  <div class="line"><code class="codes" id="codes">{% for code in codes %}{{ code }}
+{% endfor %}</code><button type="button" data-copy="codes">Copy</button></div>
+  <div class="fields"><a class="button main" href="{% url 'account' %}">I saved them</a></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/inside.js' %}"></script>{% endblock %}

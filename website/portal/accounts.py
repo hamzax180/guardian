@@ -1,5 +1,6 @@
 """Signing up, signing in, and proving who you are."""
 import logging
+import time
 from smtplib import SMTPException
 
 from django.conf import settings
@@ -13,13 +14,15 @@ from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.http import require_POST
 
-from .forms import SignInForm, SignUp
-from .guard import failed, too_many, visitor
-from .models import User
+from . import twostep
+from .forms import Code, SignInForm, SignUp, TwoStepOn
+from .guard import confirmed, failed, too_many, visitor
+from .models import Attempt, User
 from .plans import BY_ID
 
 log = logging.getLogger("portal.accounts")
 LINK_LIFETIME = 86400
+HALFWAY = 600  # seconds between the password and the code
 PRACTICE_CLIENT = "client@example.com"
 
 
@@ -101,6 +104,11 @@ def confirm_link(request, token):
 
 
 # --- signing in ---
+def enter(request, user: User) -> None:
+    login(request, user)
+    request.session["two_step"] = user.two_step_seed
+
+
 @require_POST
 def practice_client(request):
     """One click instead of typing, to look around. Does not exist on a real website."""
@@ -108,7 +116,7 @@ def practice_client(request):
         raise Http404
     user = User.objects.filter(email=PRACTICE_CLIENT).first() or User.objects.create_user(PRACTICE_CLIENT, None)
     User.objects.filter(pk=user.pk).update(confirmed=True)
-    login(request, user)
+    enter(request, user)
     return redirect("servers")
 
 
@@ -128,6 +136,91 @@ class SignIn(auth.LoginView):
     def form_invalid(self, form):
         failed(*self._keys())
         return super().form_invalid(form)
+
+    def form_valid(self, form):
+        user = form.get_user()
+        if not user.two_step_since:
+            return super().form_valid(form)
+        self.request.session["half"] = {"user": user.pk, "at": time.time(), "next": self.get_success_url(), "password": user.get_session_auth_hash()}
+        return redirect("second_step")
+
+
+def second_step(request):
+    """The password was right. Nobody is signed in yet."""
+    half = request.session.get("half") or {}
+    user = User.objects.filter(pk=half.get("user"), is_active=True).exclude(two_step_since=None).first()
+    if not user or time.time() - half["at"] > HALFWAY or half["password"] != user.get_session_auth_hash():
+        request.session.pop("half", None)
+        return redirect("login")
+    form = Code(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        guesses = Attempt.objects.filter(key=f"code:{user.pk}")
+        before, wrong = guesses.count(), twostep.check(user, form.cleaned_data["code"])
+        if not wrong:
+            del request.session["half"]
+            enter(request, user)
+            left = user.backup_codes.count()
+            if left < 3:
+                messages.error(request, f"You have {left} backup code{'' if left == 1 else 's'} left. Make new ones under Account.")
+            return redirect(half["next"])
+        form.add_error("code", wrong)
+        if before < guesses.count() == twostep.LIMITS[0][0]:  # one mail, not one for every further try
+            tell(user, "Someone has your Guardian password", "Someone signed in with your password, but typed five wrong codes, so they did not get in.\n\n"
+                                                            "Was it not you? Then choose a new password now.\n")
+    return render(request, "portal/form.html", {"form": form, "title": "Second step", "button": "Sign in",
+                                                "text": "Type the 6 digits from the app on your phone. Phone gone? Type a backup code."})
+
+
+@confirmed
+def two_step(request):
+    user = request.user
+    return _two_step_settings(request, user) if user.two_step_since else _two_step_start(request, user)
+
+
+def _practice_code(user: User, seed: str) -> dict:
+    return {"code": twostep.example(seed, user.two_step_last)} if settings.PRACTICE and user.email == PRACTICE_CLIENT else {}
+
+
+def _two_step_start(request, user: User):
+    seed = request.session.setdefault("new_seed", twostep.new_seed())
+    # the password again: with an unlocked laptop, someone else could otherwise lock the owner out
+    form = (TwoStepOn if user.has_usable_password() else Code)(request.POST or None, initial=_practice_code(user, seed))
+    if request.method == "POST" and form.is_valid():
+        guesses = f"password:{user.pk}"
+        step = twostep.matches(twostep.secret(seed), form.cleaned_data["code"].replace(" ", ""))
+        if too_many(guesses, 5, 15):
+            form.add_error("password", "Too many wrong passwords. Wait 15 minutes.")
+        elif "password" in form.cleaned_data and not user.check_password(form.cleaned_data["password"]):
+            failed(guesses)
+            form.add_error("password", "This is not your password.")
+        elif not step:
+            form.add_error("code", "That code is not right. Wait for the next one in your app, and check that your phone's clock is right.")
+        else:
+            codes = twostep.turn_on(user, seed, step)
+            del request.session["new_seed"]
+            request.session["two_step"] = seed
+            tell(user, "Two-step login is on", "From now on, signing in to Guardian takes your password and a code from your phone.\n\n"
+                                               "Was it not you? Then choose a new password now and answer this mail.\n")
+            return render(request, "portal/backup_codes.html", {"codes": codes, "first": True})
+    return render(request, "portal/two_step.html", {"form": form, "picture": twostep.picture(user, seed), "key": twostep.secret(seed), "app_link": twostep.app_link(user, seed)})
+
+
+def _two_step_settings(request, user: User):
+    form, what = Code(request.POST or None, initial=_practice_code(user, user.two_step_seed)), request.POST.get("do")
+    if what in ("codes", "off") and form.is_valid():
+        wrong = twostep.check(user, form.cleaned_data["code"])
+        if wrong:
+            form.add_error("code", wrong)
+        elif what == "codes":
+            return render(request, "portal/backup_codes.html", {"codes": twostep.new_backup_codes(user)})
+        else:
+            twostep.turn_off(user)
+            tell(user, "Two-step login is off", "Signing in to Guardian now takes only your password.\n\nWas it not you? Then choose a new password now and turn it on again.\n")
+            messages.success(request, "Two-step login is off. Your password alone opens your account now.")
+            return redirect("account")
+    elif request.method == "POST" and not what:  # the page with the backup codes was loaded again
+        return redirect("two_step")
+    return render(request, "portal/two_step_settings.html", {"form": form, "left": user.backup_codes.count()})
 
 
 # --- passwords ---

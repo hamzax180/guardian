@@ -1,4 +1,6 @@
 django>=5.2,<5.3
 gunicorn>=23
+pyotp>=2.9
+segno>=1.6
 stripe>=12
 whitenoise>=6.7

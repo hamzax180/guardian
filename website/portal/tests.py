@@ -1,20 +1,23 @@
 """Run with: SITE_PRACTICE=1 python manage.py test"""
+import base64
 import hashlib
 import hmac
 import io
 import json
+import re
 import tarfile
 import time
 from datetime import timedelta
 from unittest import mock
 
 from django.core import mail
+from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from . import billing
-from .models import Attempt, Command, Incident, JoinCode, Server, Subscription, User, fingerprint
+from . import billing, twostep
+from .models import Attempt, BackupCode, Command, Incident, JoinCode, Server, Subscription, User, fingerprint
 
 PASSWORD = "a long enough sentence"
 TOKEN = "t" * 64
@@ -133,6 +136,179 @@ class Accounts(Base):
         self.assertEqual(self.client.post("/billing/cancel-practice").status_code, 404)
         self.client.post("/plans/solo/choose")
         self.assertFalse(Subscription.objects.exists())
+
+
+class TwoSteps(Base):
+    def turn_on(self):
+        """Through the page, as a client would. Returns the backup codes."""
+        self.client.get("/account/two-step")
+        seed = self.client.session["new_seed"]
+        page = self.client.post("/account/two-step", {"code": twostep.example(seed), "password": PASSWORD}).content.decode()
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.two_step_seed, seed)
+        return re.findall(r"\b\d{5}-\d{5}\b", page)
+
+    def code(self):
+        """The next code the app will show that was not used yet."""
+        self.user.refresh_from_db()
+        return twostep.example(self.user.two_step_seed, self.user.two_step_last)
+
+    def password(self, browser=None, **more):
+        browser = browser or self.client_class()
+        return browser, browser.post("/login", {"username": "one@example.com", "password": PASSWORD, **more})
+
+    def is_in(self, browser):
+        return browser.get("/account").status_code == 200
+
+    def test_the_codes_are_the_ones_every_app_makes(self):
+        key = base64.b32encode(b"12345678901234567890").decode()  # the examples in RFC 6238
+        for at, code in ((59, "287082"), (1111111109, "081804"), (1234567890, "005924"), (20000000000, "353130")):
+            with mock.patch.object(twostep.time, "time", return_value=at):
+                self.assertEqual(twostep.matches(key, code), at // 30)
+            with mock.patch.object(twostep.time, "time", return_value=at + 90):
+                self.assertIsNone(twostep.matches(key, code))
+
+    def test_turning_on(self):
+        other = self.client_class()
+        other.force_login(self.user)
+        page = self.client.get("/account/two-step")
+        self.assertContains(page, "data:image/svg+xml")
+        seed = self.client.session["new_seed"]
+        for given in ({"code": "000000", "password": PASSWORD}, {"code": twostep.example(seed), "password": "wrong"}, {"code": twostep.example(seed)}):
+            self.client.post("/account/two-step", given)
+            self.user.refresh_from_db()
+            self.assertIsNone(self.user.two_step_since)
+        codes = self.turn_on()
+        self.assertEqual(len(set(codes)), 10)
+        self.assertTrue(self.is_in(self.client))
+        self.assertFalse(self.is_in(other))  # every other device is signed out
+        self.assertEqual(mail.outbox[-1].subject, "Two-step login is on")
+
+    def test_the_password_alone_opens_nothing(self):
+        self.turn_on()
+        browser, reply = self.password()
+        self.assertRedirects(reply, "/login/code")
+        for path in ("/account", "/servers", "/account/two-step", "/account/password"):
+            self.assertEqual(browser.get(path).status_code, 302, path)
+        self.assertNotIn("_auth_user_id", browser.session)
+        self.assertRedirects(browser.post("/login/code", {"code": self.code()}), "/servers")
+        self.assertTrue(self.is_in(browser))
+        self.assertRedirects(self.client_class().get("/login/code"), "/login")
+        stolen = self.client_class()
+        stolen.force_login(self.user)  # signed in by any other way, without the second step
+        self.assertFalse(self.is_in(stolen))
+
+    def test_a_code_works_once(self):
+        self.turn_on()
+        code = self.code()
+        first, second = self.password()[0], self.password()[0]
+        first.post("/login/code", {"code": code})
+        second.post("/login/code", {"code": code})
+        self.assertEqual((self.is_in(first), self.is_in(second)), (True, False))
+
+    def test_backup_codes(self):
+        codes = self.turn_on()
+        for given, works in ((codes[0], True), (codes[0], False), (codes[1].replace("-", ""), True), ("00000-00000", False)):
+            browser = self.password()[0]
+            browser.post("/login/code", {"code": given})
+            self.assertEqual(self.is_in(browser), works, given)
+        self.assertEqual(self.user.backup_codes.count(), 8)
+        fresh = re.findall(r"\b\d{5}-\d{5}\b", self.client.post("/account/two-step", {"do": "codes", "code": self.code()}).content.decode())
+        self.assertEqual((len(fresh), self.user.backup_codes.count()), (10, 10))
+        browser = self.password()[0]
+        browser.post("/login/code", {"code": codes[2]})
+        self.assertFalse(self.is_in(browser))  # the old ones are gone
+
+    def test_guessing_codes(self):
+        self.turn_on()
+        mail.outbox.clear()
+        browser = self.password()[0]
+        for _ in range(5):
+            browser.post("/login/code", {"code": "000000"})
+        self.assertContains(browser.post("/login/code", {"code": self.code()}), "Too many wrong codes")
+        self.assertFalse(self.is_in(browser))
+        self.assertEqual([m.subject for m in mail.outbox], ["Someone has your Guardian password"])
+        Attempt.objects.update(at=timezone.now() - timedelta(minutes=16))
+        browser.post("/login/code", {"code": self.code()})
+        self.assertTrue(self.is_in(browser))
+        Attempt.objects.bulk_create(Attempt(key=f"code:{self.user.pk}", at=timezone.now() - timedelta(hours=2)) for _ in range(20))
+        self.assertIn("Too many", twostep.check(self.user, self.code()))  # slowly, all day long, does not work either
+
+    def test_waiting_too_long_or_a_new_password(self):
+        self.turn_on()
+        browser = self.password()[0]
+        half = browser.session
+        half["half"] = {**half["half"], "at": time.time() - 601}
+        half.save()
+        self.assertRedirects(browser.post("/login/code", {"code": self.code()}), "/login")
+        browser = self.password()[0]
+        self.user.set_password("another long sentence")
+        self.user.save()
+        self.assertRedirects(browser.post("/login/code", {"code": self.code()}), "/login")
+
+    def test_it_ends_where_you_wanted_to_go_but_never_elsewhere(self):
+        self.turn_on()
+        for wanted, end in (("/account", "/account"), ("https://evil.example/", "/servers")):
+            browser = self.password(next=wanted)[0]
+            self.assertRedirects(browser.post("/login/code", {"code": self.code()}), end)
+            User.objects.update(two_step_last=0)
+
+    def test_a_forgotten_password_does_not_switch_it_off(self):
+        self.turn_on()
+        browser = self.client_class()
+        browser.post("/forgot", {"email": "one@example.com"})
+        link = next(w for w in mail.outbox[-1].body.split() if "/forgot/" in w)
+        page = browser.get("/" + link.split("/", 3)[3], follow=True)
+        browser.post(page.redirect_chain[-1][0], {"new_password1": PASSWORD, "new_password2": PASSWORD})
+        self.assertFalse(self.is_in(browser))
+        self.assertRedirects(self.password(browser)[1], "/login/code")
+
+    def test_turning_off_takes_a_code(self):
+        self.turn_on()
+        self.client.post("/account/two-step", {"do": "off", "code": "000000"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.two_step_since)
+        self.assertRedirects(self.client.post("/account/two-step", {"do": "off", "code": self.code()}), "/account")
+        self.assertFalse(BackupCode.objects.exists())
+        self.assertRedirects(self.password()[1], "/servers")
+        self.assertEqual(mail.outbox[-1].subject, "Two-step login is off")
+
+    def test_a_stolen_database_makes_no_codes(self):
+        codes = self.turn_on()
+        stored = json.dumps([list(User.objects.values()), list(BackupCode.objects.values()), self.client.session.items().__repr__()], default=str)
+        self.assertNotIn(twostep.secret(self.user.two_step_seed), stored)
+        self.assertFalse([c for c in codes if c in stored or c.replace("-", "") in stored])
+        with override_settings(SECRET_KEY="someone else's"):
+            self.assertIsNone(twostep.matches(twostep.secret(self.user.two_step_seed), "x"))
+            other = twostep.secret(self.user.two_step_seed)
+        self.assertNotEqual(other, twostep.secret(self.user.two_step_seed))
+
+    def test_help_for_a_lost_phone(self):
+        with self.assertRaises(CommandError):
+            call_command("two_step_off", "one@example.com")
+        self.turn_on()
+        call_command("two_step_off", "One@example.com", stdout=io.StringIO())
+        self.assertRedirects(self.password()[1], "/servers")
+        self.assertIn("We turned off", mail.outbox[-1].body)
+
+    def test_an_unchecked_address_cannot_use_it(self):
+        User.objects.update(confirmed=False)  # else someone could lock the real owner of an address out of it
+        self.assertRedirects(self.client.get("/account/two-step"), "/confirm")
+
+    def test_codes_are_only_filled_in_for_the_practice_client(self):
+        self.client.get("/account/two-step")
+        self.assertNotContains(self.client.get("/account/two-step"), 'value="' + twostep.example(self.client.session["new_seed"]))
+        browser = self.client_class()
+        browser.post("/practice-client")
+        page = browser.get("/account/two-step")
+        self.assertContains(page, "filled in for you")
+        with override_settings(PRACTICE=False):
+            self.assertNotContains(browser.get("/account/two-step"), "filled in for you")
+        browser.post("/account/two-step", {"code": twostep.example(browser.session["new_seed"])})
+        self.assertTrue(self.is_in(browser))
+        again = self.client_class()
+        again.post("/practice-client")
+        self.assertTrue(self.is_in(again))
 
 
 class Payment(Base):

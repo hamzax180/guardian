@@ -3,6 +3,7 @@
 {% block content %}
 <div class="top"><div><h1>Your servers</h1>{% if current and current.active %}<p class="sub">{{ servers|length }} of {{ current.plan_info.servers }} in {{ current.plan_info.name }}</p>{% endif %}</div>
   {% if servers and room > 0 %}<a class="button main" href="{% url 'add_server' %}">Add a server</a>{% elif servers %}<a class="button" href="{% url 'plans' %}">Change plan to add more</a>{% endif %}</div>
+{% if servers and not user.two_step_since %}<p class="message">Your password alone opens this page. <a href="{% url 'two_step' %}">Add two-step login</a></p>{% endif %}
 {% if servers %}
 <div class="fleet" id="fleet">
   {% for s in servers %}<a href="{% url 'server' s.pk %}">

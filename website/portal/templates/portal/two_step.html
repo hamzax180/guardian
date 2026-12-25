@@ -1,0 +1,19 @@
+{% extends "portal/base.html" %}{% load static %}
+{% block title %}Two-step login - Guardian{% endblock %}
+{% block content %}
+<div class="sheet wide">
+  <h1>Two-step login</h1>
+  <p>After your password, signing in also takes a code from your phone. A stolen password alone then opens nothing.</p>
+  <ol class="guide">
+    <li><h2>1. Get an authenticator app on your phone</h2><p>Google Authenticator, Microsoft Authenticator, Aegis and most password managers all work.</p></li>
+    <li><h2>2. Scan this picture with the app</h2>
+      <img class="scan" src="{{ picture }}" alt="Picture for the authenticator app. The key below it does the same.">
+      <p>Reading this on the phone itself? <a href="{{ app_link }}">Open it in the app</a></p>
+      <details><summary>Type the key instead</summary><div class="line"><code id="key">{{ key }}</code><button type="button" data-copy="key">Copy</button></div></details></li>
+    <li><h2>3. Type the code the app shows</h2>
+      {% if form.initial.code %}<p>Practice client: the code is filled in for you.</p>{% endif %}
+      <form method="post" class="fields narrow">{% csrf_token %}{% for field in form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button main">Turn it on</button></form></li>
+  </ol>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'portal/inside.js' %}"></script>{% endblock %}

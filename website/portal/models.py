@@ -34,6 +34,9 @@ class User(AbstractBaseUser):
     created = models.DateTimeField(default=timezone.now)
     is_active = models.BooleanField(default=True)
     confirmed = models.BooleanField(default=False)  # the owner opened the link we mailed
+    two_step_since = models.DateTimeField(null=True)  # empty: signing in takes only the password
+    two_step_seed = models.CharField(max_length=64, blank=True)  # half of the secret, see twostep.py
+    two_step_last = models.BigIntegerField(default=0)  # the last half minute a code was used for, so none works twice
     USERNAME_FIELD = EMAIL_FIELD = "email"
     objects = Users()
 
@@ -45,6 +48,12 @@ class User(AbstractBaseUser):
     def server_limit(self) -> int:
         current = self.subscription
         return current.plan_info.servers if current and current.active else 0
+
+
+class BackupCode(models.Model):
+    """Signs in once when the phone is gone. Deleted when used."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="backup_codes")
+    code = models.CharField(max_length=64)
 
 
 class Subscription(models.Model):

@@ -1,0 +1,13 @@
+{% extends "portal/base.html" %}
+{% block title %}Two-step login - Guardian{% endblock %}
+{% block content %}
+<div class="sheet">
+  <h1>Two-step login</h1>
+  <p>On since {{ user.two_step_since|date:"j F Y" }}. You have {{ left }} backup code{{ left|pluralize }} left.</p>
+  <form method="post" class="fields">{% csrf_token %}{% for field in form %}<div><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    <small>From your app, or a backup code. Each code works once.</small>
+    <button class="button main" name="do" value="codes">Make new backup codes</button>
+    <button class="danger" name="do" value="off">Turn off two-step login</button>
+  </form>
+</div>
+{% endblock %}

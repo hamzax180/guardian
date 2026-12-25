@@ -31,6 +31,14 @@ class SignInForm(AuthenticationForm):
     error_messages = {"invalid_login": "This email and password do not belong together.", "inactive": "This account is closed."}
 
 
+class Code(forms.Form):
+    code = forms.CharField(label="Code", max_length=30, widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric", "autofocus": True}))
+
+
+class TwoStepOn(Code):
+    password = forms.CharField(label="Your password", max_length=200, strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}))
+
+
 class AddServer(forms.Form):
     name = forms.CharField(label="What do you call this server?", max_length=60, help_text="Only you see this. For example: Webshop.",
                            widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "off"}))

@@ -12,5 +12,9 @@
     {% elif pays %}<a class="button" href="{% url 'billing' %}">Card, invoices and cancelling</a>{% endif %}</div>
   {% else %}<p class="sub">You have no plan. Servers you connected before keep protecting themselves.</p><div class="line"><a class="button main" href="{% url 'plans' %}">Choose a plan</a></div>{% endif %}
 </section>
+<section><h2>Two-step login</h2>
+  {% if user.two_step_since %}<p class="sub"><span class="dot good"></span>On since {{ user.two_step_since|date:"j F Y" }}. Signing in takes your password and a code from your phone.</p><div class="line"><a class="button" href="{% url 'two_step' %}">Backup codes and turning it off</a></div>
+  {% else %}<p class="sub"><span class="dot medium"></span>Off. Whoever learns your password can open your account{% if used %} and see your servers{% endif %}.</p><div class="line"><a class="button main" href="{% url 'two_step' %}">Turn it on</a></div>{% endif %}
+</section>
 <section><h2>Password</h2><div class="line"><a class="button" href="{% url 'password' %}">Change your password</a></div></section>
 {% endblock %}
