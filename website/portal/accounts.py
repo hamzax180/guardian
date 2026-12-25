@@ -185,6 +185,7 @@ def _two_step_start(request, user: User):
     seed = request.session.setdefault("new_seed", twostep.new_seed())
     # the password again: with an unlocked laptop, someone else could otherwise lock the owner out
     form = (TwoStepOn if user.has_usable_password() else Code)(request.POST or None, initial=_practice_code(user, seed))
+    del form.fields["code"].widget.attrs["autofocus"]  # it would scroll past the picture they have to scan first
     if request.method == "POST" and form.is_valid():
         guesses = f"password:{user.pk}"
         step = twostep.matches(twostep.secret(seed), form.cleaned_data["code"].replace(" ", ""))
