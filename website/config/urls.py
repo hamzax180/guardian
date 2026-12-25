@@ -1,25 +1,25 @@
 from django.contrib.auth import views as auth
 from django.urls import path, reverse_lazy
 
-from portal import billing, link, views
+from portal import accounts, billing, link, views
 
 FORM = "portal/form.html"
 urlpatterns = [
     path("", views.home, name="home"),
-    path("signup", views.signup, name="signup"),
-    path("login", views.SignIn.as_view(), name="login"),
-    path("practice-client", views.practice_client, name="practice_client"),
+    path("signup", accounts.signup, name="signup"),
+    path("confirm", accounts.confirm, name="confirm"),
+    path("confirm/<str:token>", accounts.confirm_link, name="confirm_link"),
+    path("login", accounts.SignIn.as_view(), name="login"),
+    path("practice-client", accounts.practice_client, name="practice_client"),
     path("logout", auth.LogoutView.as_view(), name="logout"),
     path("account", views.account, name="account"),
-    path("account/password", views.NewPassword.as_view(), name="password"),
+    path("account/password", accounts.NewPassword.as_view(), name="password"),
     path("forgot", auth.PasswordResetView.as_view(
         template_name=FORM, email_template_name="portal/forgot_mail.txt", subject_template_name="portal/forgot_subject.txt",
         success_url=reverse_lazy("forgot_sent"),
         extra_context={"title": "Forgot your password?", "text": "We send you a link that works for one hour.", "button": "Send the link"}), name="forgot"),
-    path("forgot/sent", views.forgot_sent, name="forgot_sent"),
-    path("forgot/<uidb64>/<token>", auth.PasswordResetConfirmView.as_view(
-        template_name=FORM, success_url=reverse_lazy("login"),
-        extra_context={"title": "Choose a new password", "text": "At least 12 characters.", "button": "Save it"}), name="password_reset_confirm"),
+    path("forgot/sent", accounts.forgot_sent, name="forgot_sent"),
+    path("forgot/<uidb64>/<token>", accounts.ForgottenPassword.as_view(), name="password_reset_confirm"),
 
     path("plans", views.plans, name="plans"),
     path("plans/<str:plan>/choose", billing.choose, name="choose"),

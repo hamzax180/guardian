@@ -1,7 +1,11 @@
-"""Slows down guessing: of passwords, and of the codes that connect a server."""
+"""Slows down guessing, and keeps accounts without a checked email address away from what matters."""
 from datetime import timedelta
+from functools import wraps
 
 from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect
 from django.utils import timezone
 
 from .models import Attempt
@@ -20,3 +24,15 @@ def too_many(key: str, limit: int, minutes: int) -> bool:
 def failed(*keys: str) -> None:
     Attempt.objects.filter(at__lt=timezone.now() - timedelta(days=1)).delete()
     Attempt.objects.bulk_create(Attempt(key=key[:80]) for key in keys)
+
+
+def confirmed(view):
+    """For pages that cost money or reach a server."""
+    @login_required
+    @wraps(view)
+    def checked(request, *args, **kwargs):
+        if not request.user.confirmed:
+            messages.error(request, "Confirm your email address first.")
+            return redirect("confirm")
+        return view(request, *args, **kwargs)
+    return checked

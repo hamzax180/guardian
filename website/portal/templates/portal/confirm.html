@@ -1,0 +1,15 @@
+{% extends "portal/base.html" %}
+{% block title %}Confirm your email - Guardian{% endblock %}
+{% block content %}
+<div class="sheet">
+  {% if address %}
+  <h1>Is this your email?</h1><p>{{ address }}</p>
+  <form method="post" class="fields">{% csrf_token %}<button class="button main">Yes, confirm it</button></form>
+  {% else %}
+  <h1>Look in your mailbox</h1>
+  <p>We sent a link to {{ user.email }}. Open it within a day, then you can choose a plan and connect a server.</p>
+  {% if link %}<p>Practice website: no mail was sent. <a href="{{ link }}">Open the link from the mail</a></p>{% endif %}
+  <form method="post" class="fields">{% csrf_token %}<button>Send it again</button></form>
+  {% endif %}
+</div>
+{% endblock %}

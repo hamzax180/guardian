@@ -3,20 +3,19 @@ from datetime import datetime, timedelta, timezone as tz
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, views as auth
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import AddServer, SignInForm, SignUp
-from .guard import failed, too_many, visitor
+from .forms import AddServer
+from .guard import confirmed
 from .link import in_plan
-from .models import Command, JoinCode, Server, User
-from .plans import BY_ID, PLANS
+from .models import Command, JoinCode, Server
+from .plans import PLANS
 
 # What the homepage claims. Every line is something the agent does today; see "What protects what" in Guardian's README.
 # True: it acts by itself. False: it tells the owner.
@@ -60,70 +59,12 @@ def plans(request):
     return render(request, "portal/plans.html", _plans(request))
 
 
-# --- accounts ---
-def signup(request):
-    if request.user.is_authenticated:
-        return redirect("servers")
-    wanted = request.GET.get("plan", "")
-    form = SignUp(request.POST or None)
-    if request.method == "POST":
-        key = f"signup:{visitor(request)}"
-        if too_many(key, 20, 60):
-            form.add_error(None, "Too many new accounts from this address. Try again in an hour.")
-        elif form.is_valid():
-            failed(key)
-            login(request, User.objects.create_user(form.cleaned_data["email"], form.cleaned_data["password"]))
-            return redirect(reverse("plans") + (f"#{wanted}" if wanted in BY_ID else ""))
-    return render(request, "portal/form.html", {"form": form, "title": "Create your account", "button": "Create account", "other": "signin",
-                                                "text": "Then you choose a plan and connect your first server."})
-
-
-@require_POST
-def practice_client(request):
-    """One click instead of typing, to look around. Does not exist on a real website."""
-    if not settings.PRACTICE:
-        raise Http404
-    login(request, User.objects.filter(email="client@example.com").first() or User.objects.create_user("client@example.com", None))
-    return redirect("servers")
-
-
-class SignIn(auth.LoginView):
-    template_name, form_class, redirect_authenticated_user = "portal/form.html", SignInForm, True
-    extra_context = {"title": "Sign in", "button": "Sign in", "other": "signup"}
-
-    def _keys(self) -> tuple[str, str]:
-        return f"login:{visitor(self.request)}", f"login:{self.request.POST.get('username', '').lower()}"
-
-    def post(self, request, *args, **kwargs):
-        address, account = self._keys()
-        if too_many(address, 10, 15) or too_many(account, 50, 15):
-            return render(request, "portal/notice.html", {"title": "Too many tries", "text": "Wait 15 minutes, then sign in again."}, status=429)
-        return super().post(request, *args, **kwargs)
-
-    def form_invalid(self, form):
-        failed(*self._keys())
-        return super().form_invalid(form)
-
-
-class NewPassword(auth.PasswordChangeView):
-    template_name, success_url = "portal/form.html", reverse_lazy("account")
-    extra_context = {"title": "Change your password", "text": "Other devices are signed out.", "button": "Save it"}
-
-    def form_valid(self, form):
-        messages.success(self.request, "Your password is changed.")
-        return super().form_valid(form)
-
-
-def forgot_sent(request):
-    return render(request, "portal/notice.html", {"title": "Look in your mailbox", "text": "If there is an account with that email, a link is on its way. It works for one hour."})
-
-
+# --- account and servers ---
 @login_required
 def account(request):
     return render(request, "portal/account.html", {**_plans(request), "used": request.user.servers.count(), "pays": bool(settings.STRIPE_SECRET_KEY)})
 
 
-# --- servers ---
 def _mine(request, number: int) -> Server:
     return get_object_or_404(Server, pk=number, user=request.user)
 
@@ -142,7 +83,7 @@ def servers(request):
     return render(request, "portal/servers.html", {"servers": found, "current": current, "room": request.user.server_limit - len(found)})
 
 
-@login_required
+@confirmed
 def add_server(request):
     current, have = request.user.subscription, request.user.servers.count()
     if not (current and current.active):

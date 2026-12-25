@@ -23,6 +23,7 @@ TOKEN = "t" * 64
 class Base(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("one@example.com", PASSWORD)
+        User.objects.update(confirmed=True)
         self.client.force_login(self.user)
 
     def plan(self, user=None, plan="solo", status="active", **more):
@@ -40,9 +41,45 @@ class Accounts(Base):
     def test_sign_up_and_choose(self):
         browser = self.client_class()
         reply = browser.post("/signup?plan=team", {"email": "New@Example.com", "password": PASSWORD})
-        self.assertRedirects(reply, "/plans#team", fetch_redirect_response=False)
-        self.assertTrue(User.objects.filter(email="new@example.com").exists())
-        self.assertNotIn(PASSWORD, User.objects.get(email="new@example.com").password)
+        self.assertRedirects(reply, "/confirm")
+        new = User.objects.get(email="new@example.com")
+        self.assertNotIn(PASSWORD, new.password)
+        for path in ("/plans/solo/choose", "/plans/solo/practice", "/servers/add"):  # nothing that matters before the address is checked
+            self.assertRedirects(browser.post(path, {"name": "Shop"}), "/confirm")
+        self.assertFalse(Subscription.objects.exists() or JoinCode.objects.exists())
+        self.assertEqual(mail.outbox[0].to, ["new@example.com"])
+        link = "/" + mail.outbox[0].body.split("://")[1].split("\n")[0].split("/", 1)[1]
+        self.assertContains(self.client_class().get(link), "new@example.com")
+        new.refresh_from_db()
+        self.assertFalse(new.confirmed)  # a mail program that only opens the link confirms nothing
+        self.assertRedirects(browser.post(link), "/plans#team", fetch_redirect_response=False)
+        new.refresh_from_db()
+        self.assertTrue(new.confirmed)
+
+    def test_false_and_old_links(self):
+        User.objects.update(confirmed=False)
+        self.client.post("/confirm")
+        link = "/" + mail.outbox[0].body.split("://")[1].split("\n")[0].split("/", 1)[1]
+        self.assertEqual(self.client.post(link[:-3] + "xyz").status_code, 400)
+        with mock.patch("django.core.signing.time.time", return_value=time.time() + 86500):
+            self.assertEqual(self.client.post(link).status_code, 400)
+        User.objects.update(email="changed@example.com")
+        self.client.post(link)
+        self.assertFalse(User.objects.get().confirmed)  # that link was for the old address
+
+    def test_mails_are_limited_and_may_fail(self):
+        User.objects.update(confirmed=False)
+        for _ in range(7):
+            self.client.post("/confirm")
+        self.assertEqual(len(mail.outbox), 5)
+        Attempt.objects.all().delete()
+        with mock.patch("portal.accounts.send_mail", side_effect=ConnectionRefusedError):
+            self.assertContains(self.client.post("/confirm", follow=True), "could not be sent")
+
+    @override_settings(PRACTICE=False)
+    def test_a_real_website_never_shows_the_link(self):
+        User.objects.update(confirmed=False)
+        self.assertNotContains(self.client.get("/confirm"), "/confirm/")
 
     def test_weak_password_and_double_account(self):
         browser = self.client_class()
@@ -64,6 +101,7 @@ class Accounts(Base):
 
     def test_forgotten_password(self):
         browser = self.client_class()
+        User.objects.update(confirmed=False)
         for email in ("one@example.com", "nobody@example.com"):
             self.assertRedirects(browser.post("/forgot", {"email": email}), "/forgot/sent")  # the same answer, so nobody learns who has an account
         self.assertEqual(len(mail.outbox), 1)
@@ -72,6 +110,7 @@ class Accounts(Base):
         browser.post(page.redirect_chain[-1][0], {"new_password1": "another long sentence", "new_password2": "another long sentence"})
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("another long sentence"))
+        self.assertTrue(self.user.confirmed)  # they could read the mail
         self.assertIn("used before", browser.get("/" + link.split("/", 3)[3], follow=True).content.decode())
 
     def test_every_page_opens(self):

@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from .guard import confirmed
 from .models import Subscription, User
 from .plans import BY_ID
 
@@ -37,7 +38,7 @@ def _too_small(request, plan) -> bool:
     return False
 
 
-@login_required
+@confirmed
 @require_POST
 def choose(request, plan):
     plan, current = _plan(plan), request.user.subscription
@@ -129,7 +130,7 @@ def _practice_only() -> None:
         raise Http404
 
 
-@login_required
+@confirmed
 def practice(request, plan):
     _practice_only()
     plan = _plan(plan)

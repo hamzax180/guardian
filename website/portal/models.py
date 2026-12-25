@@ -33,6 +33,7 @@ class User(AbstractBaseUser):
     email = models.EmailField(unique=True)
     created = models.DateTimeField(default=timezone.now)
     is_active = models.BooleanField(default=True)
+    confirmed = models.BooleanField(default=False)  # the owner opened the link we mailed
     USERNAME_FIELD = EMAIL_FIELD = "email"
     objects = Users()
 

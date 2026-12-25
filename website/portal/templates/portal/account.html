@@ -1,7 +1,7 @@
 {% extends "portal/base.html" %}
 {% block title %}Account - Guardian{% endblock %}
 {% block content %}
-<h1>Account</h1><p class="sub">{{ user.email }}</p>
+<h1>Account</h1><p class="sub">{{ user.email }}{% if not user.confirmed %}, not confirmed yet. <a href="{% url 'confirm' %}">Confirm it</a>{% endif %}</p>
 <section><h2>Your plan</h2>
   {% if current and current.active %}
   <p class="sub">{{ current.plan_info.name }}, {{ sign }}{{ current.plan_info.price }} a month. {{ used }} of {{ current.plan_info.servers }} server{{ current.plan_info.servers|pluralize }} used.
