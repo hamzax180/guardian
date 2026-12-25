@@ -69,6 +69,10 @@ backup_max_age_days = 2
 # remote_log = "tls://logs.example.com:6514"
 # An address to visit every 5 minutes. The service behind it warns you when this server goes silent.
 # heartbeat_url = "https://hc-ping.com/..."
+# The website that shows all your servers together. `guardian connect` fills this in, `guardian disconnect` empties it.
+site_url = ""
+# true: its buttons may block, unblock and lock down here. false: it can only look.
+site_actions = false
 
 # Server time, 0 to 23.
 daily_scan_hour = 3

@@ -2,7 +2,9 @@
 # Removes Guardian, every block it made, and its web firewall settings. Leaves the other sensors installed.
 set -u
 [ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
-systemctl disable --now guardian guardian-rules.timer 2>/dev/null
+[ ! -x /usr/local/bin/guardian ] || guardian disconnect  # the website forgets this server
+# one by one: a unit that was never installed must not keep the others running
+for unit in guardian guardian-rules.timer; do systemctl disable --now "$unit" 2>/dev/null; done
 if [ -x /usr/local/bin/guardian ]; then guardian remove-firewall; guardian remove-decoys; fi
 if [ -f /etc/nginx/conf.d/guardian-waf.conf ]; then rm -f /etc/nginx/conf.d/guardian-waf.conf; nginx -t && systemctl reload nginx; fi
 if [ -f /etc/modsecurity/guardian.conf ]; then rm -f /etc/modsecurity/guardian.conf; apache2ctl configtest && systemctl reload apache2; fi

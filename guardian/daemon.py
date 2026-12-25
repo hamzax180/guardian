@@ -20,6 +20,7 @@ from .events import Event
 from .filewatch import FileWatch
 from .firewall import Firewall, FirewallError
 from .leaks import Leaks
+from .link import Link
 from .netwatch import DatabaseWatch, SlowConnections
 from .notify import Commands, Dispatcher, Telegram
 from .remote import Remote
@@ -70,6 +71,8 @@ def status_text(cfg: Config, store: Store, analyst_problem: str | None = None) -
         lines.append(f"AI team: {cases['n']} cases in 24 hours" + (", working on one now" if cases["busy"] else ""))
     if cfg.remote_log:
         lines.append(f"Second machine: {store.get('remote_problem') or 'has a copy of everything'}")
+    if cfg.site_token:
+        lines.append(f"Website: {store.get('site_problem') or 'connected to ' + cfg.site_url}")
     if not (cfg.telegram_token and cfg.telegram_chat):
         lines.append("Telegram: not set up")
     if not cfg.auto_block:
@@ -164,6 +167,9 @@ class Daemon:
         store.set("remote_problem", "")
         if cfg.remote_log or cfg.heartbeat_url:
             self._supervise("second machine", Remote(cfg, store).run, self.stop)
+        store.set("site_problem", "")
+        if cfg.site_url and cfg.site_token:
+            self._supervise("website", Link(cfg, self.engine).run, self.stop)
         store.set("scanning", False)
         store.set("trap_ports", [])
         if cfg.trap_ports:

@@ -93,6 +93,9 @@ class Config:
     # a second machine that keeps a copy of every event, and a service that warns you when this server goes silent
     remote_log: str = ""
     heartbeat_url: str = ""
+    # the website where you see all your servers together, see link.py; set by `guardian connect`
+    site_url: str = ""
+    site_actions: bool = False  # may its buttons block, unblock and lock down here?
     # messages
     notify_min_severity: str = "medium"
     notify_max_per_hour: int = 30
@@ -103,6 +106,7 @@ class Config:
     # secrets, from the environment only
     telegram_token: str = ""
     telegram_chat: str = ""
+    site_token: str = ""
 
     @property
     def ai_name(self) -> str:
@@ -124,7 +128,7 @@ class Config:
         return [ipaddress.ip_network(n, strict=False) for n in self.never_block]
 
 
-SECRET_FIELDS = {"telegram_token": "TELEGRAM_BOT_TOKEN", "telegram_chat": "TELEGRAM_CHAT_ID"}
+SECRET_FIELDS = {"telegram_token": "TELEGRAM_BOT_TOKEN", "telegram_chat": "TELEGRAM_CHAT_ID", "site_token": "GUARDIAN_SITE_TOKEN"}
 
 
 def _load_secrets(path: Path) -> None:
@@ -139,11 +143,16 @@ def _load_secrets(path: Path) -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
-def set_model(model: str, path: Path = CONFIG_PATH) -> None:
-    """Change only the ai_model line in the settings file. Everything else, comments included, stays as it is."""
+def set_model(model: str, path: Path | None = None) -> None:
+    set_line("ai_model", f'"{model}"', path)
+
+
+def set_line(name: str, value: str, path: Path | None = None) -> None:
+    """Change only one line in the settings file. Everything else, comments included, stays as it is."""
+    path = path or CONFIG_PATH
     text = path.read_text() if path.exists() else ""
-    line = f'ai_model = "{model}"'
-    changed, n = re.subn(r"(?m)^[ \t]*ai_model[ \t]*=.*$", lambda _: line, text, count=1)
+    line = f"{name} = {value}"
+    changed, n = re.subn(rf"(?m)^[ \t]*{name}[ \t]*=.*$", lambda _: line, text, count=1)
     if not n:
         changed = f"{line}\n{text}"
     if changed != text:
@@ -152,6 +161,21 @@ def set_model(model: str, path: Path = CONFIG_PATH) -> None:
         if path.exists():
             shutil.copymode(path, new)
         os.replace(new, path)
+
+
+def read_secrets(path: Path | None = None) -> dict[str, str]:
+    path = path or SECRETS_PATH
+    if not path.exists():
+        return {}
+    return dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
+
+
+def write_secrets(values: dict[str, str], path: Path | None = None) -> None:
+    path = path or SECRETS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.writelines(f"{k}={v}\n" for k, v in values.items() if v)
+    os.chmod(path, 0o600)
 
 
 def load(path: Path = CONFIG_PATH, secrets: Path = SECRETS_PATH) -> Config:
@@ -189,6 +213,8 @@ def load(path: Path = CONFIG_PATH, secrets: Path = SECRETS_PATH) -> Config:
         raise ConfigError(f"{path}: remote_log must look like tls://logs.example.com:6514 (or tcp://, udp://)")
     if cfg.heartbeat_url and not cfg.heartbeat_url.startswith("https://"):
         raise ConfigError(f"{path}: heartbeat_url must start with https://")
+    if cfg.site_url and not re.fullmatch(r"https?://[\w.-]+(?::\d{1,5})?", cfg.site_url):
+        raise ConfigError(f"{path}: site_url must look like https://guardian.example.com")
     if cfg.backup_max_age_days < 1 or cfg.database_copy_mb < 1:
         raise ConfigError(f"{path}: backup_max_age_days and database_copy_mb must be positive")
     if min(cfg.ai_max_per_hour, cfg.ai_max_per_day, cfg.ai_investigations_per_day, cfg.ai_team_cases_per_day, cfg.ai_tokens_per_day, cfg.ai_hunt_hours) < 0:

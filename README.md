@@ -265,6 +265,23 @@ What keeps the team honest and harmless:
   "Used today" on the dashboard and at your bill in the first days, and lower the limits if you like. `ai_team = false`
   turns the team off, and `ai_hunt_hours = 0` turns off the daily search.
 
+## All your servers on one website
+
+The folder `website/` holds a website where the owner of several servers sees them together. See
+[its own guide](website/README.md). Add server on that website gives you a line with a code that works once:
+
+```bash
+sudo guardian connect CODE --site https://guardian.example.com
+```
+
+- This server calls the website, over an encrypted connection. The website cannot call this server, so you open no port.
+- It sends: how many attacks and visits there were, incidents of medium severity or higher with the attacker's address and
+  the AI's explanation, which guards work, and which addresses are blocked. It never sends passwords, keys, files or log files.
+- The website can only look. With `--allow-actions` it may also ask for four things: block, unblock, lock down, and end a
+  lockdown. This server checks each one by its own rules, so an address on your never-block list stays safe. Set
+  `site_actions = false` to take that back.
+- If the website is down or your plan ends, nothing changes here. `sudo guardian disconnect` ends the connection.
+
 ## Commands
 
 ```
@@ -288,6 +305,7 @@ sudo guardian scan              run the daily scans now
 sudo guardian replay FILE       check an old access log without blocking anyone
 sudo guardian doctor            check that every part works
 sudo guardian test              send yourself a sample alert
+sudo guardian connect CODE --site https://...   show this server on the website (disconnect to end it)
 ```
 
 In Telegram: `/status`, `/blocked`, `/block IP`, `/unblock IP`, `/lockdown`, `/unlock`, `/closeport N`, `/openport N`,

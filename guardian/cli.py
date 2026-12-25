@@ -319,11 +319,7 @@ def _telegram_chat(token: str) -> str:
 
 def cmd_setup(cfg, args) -> int:
     """Ask for the Telegram and AI keys and store them where only root can read them."""
-    path = config.SECRETS_PATH
-    values = {}
-    if path.exists():
-        values = dict(line.split("=", 1) for line in path.read_text().splitlines()
-                      if "=" in line and not line.startswith("#"))
+    values = config.read_secrets()
     print("Press Enter to keep what is already set, or to skip.\n")
     print("1. Telegram: message @BotFather, send /newbot, and copy the token it gives you.")
     token = getpass.getpass("   Bot token (hidden): ").strip()
@@ -346,16 +342,53 @@ def cmd_setup(cfg, args) -> int:
     switch = chosen != cfg.ai_name and bool(values.get(name))
     if chosen != cfg.ai_name:
         print(f"   {chosen} will be used from now on." if switch else f"   There is no {chosen} key, so {cfg.ai_name} stays in use.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-        f.writelines(f"{k}={v}\n" for k, v in values.items() if v)
-    os.chmod(path, 0o600)
+    config.write_secrets(values)
     if switch:
         config.set_model(AI_MODELS[chosen])
     subprocess.run(["systemctl", "restart", "guardian"], check=False)
     print("\nSaved. Sending a test alert...")
     os.environ.update(values)
     return cmd_test(config.load(), args)
+
+
+def cmd_connect(cfg, args) -> int:
+    """Join the website where the owner sees all servers together. This server calls it; it cannot call this server."""
+    from .link import SiteError, join
+    site = args.site.rstrip("/")
+    if cfg.site_token and not args.again:
+        print(f"This server is already connected to {cfg.site_url}. To move it, run: sudo guardian disconnect", file=sys.stderr)
+        return 1
+    try:
+        name, token = join(site, args.code, args.allow_actions)
+    except SiteError as exc:
+        print(f"Not connected. {exc}", file=sys.stderr)
+        return 1
+    config.write_secrets({**config.read_secrets(), "GUARDIAN_SITE_TOKEN": token})
+    config.set_line("site_url", f'"{site}"')
+    config.set_line("site_actions", "true" if args.allow_actions else "false")
+    subprocess.run(["systemctl", "restart", "guardian"], check=False)
+    print(f"Connected as {name}. The website can " + ("look, block, unblock and lock down. To let it only look, set site_actions = false in "
+          f"{config.CONFIG_PATH} and restart Guardian." if args.allow_actions else "only look.") + "\nTo end the connection: sudo guardian disconnect")
+    return 0
+
+
+def cmd_disconnect(cfg, args) -> int:
+    from .link import SiteError, leave
+    if not cfg.site_token:
+        print("This server is not connected to a website.")
+        return 0
+    try:
+        leave(cfg)
+        told = "The website forgot this server and what it sent."
+    except SiteError as exc:
+        told = f"The website could not be told ({exc}), so remove the server there too."
+    config.write_secrets({k: v for k, v in config.read_secrets().items() if k != "GUARDIAN_SITE_TOKEN"})
+    config.set_line("site_url", '""')
+    config.set_line("site_actions", "false")
+    Store(cfg.db_path).set("site_problem", "")
+    subprocess.run(["systemctl", "restart", "guardian"], check=False)
+    print(f"Disconnected. {told} Guardian keeps protecting this server.")
+    return 0
 
 
 def cmd_replay(cfg, args) -> int:
@@ -466,6 +499,8 @@ def cmd_doctor(cfg, args) -> int:
            "set backup_files in guardian.toml to where your backups are stored")
     if cfg.remote_log:
         report(not store.get("remote_problem"), store.get("remote_problem") or "the second machine has a copy of every event", "check remote_log in guardian.toml")
+    if cfg.site_token:
+        report(not store.get("site_problem"), store.get("site_problem") or f"connected to {cfg.site_url}", "sudo guardian connect CODE, with a new code from the website")
     report(bool(cfg.networks()), "your own address is on the never-block list",
            "add it to never_block in guardian.toml so you cannot lock yourself out")
     telegram, key = bool(cfg.telegram_token and cfg.telegram_chat), bool(os.environ.get(cfg.ai_key_name)) or not cfg.ai_enabled
@@ -498,6 +533,12 @@ def main(argv: list[str] | None = None) -> int:
         return p
 
     add("setup", cmd_setup, "connect Telegram and the AI")
+    p = add("connect", cmd_connect, "show this server on the website, with a code from Add server")
+    p.add_argument("code")
+    p.add_argument("--site", required=True)
+    p.add_argument("--allow-actions", action="store_true", help="let the website block, unblock and lock down")
+    p.add_argument("--again", action="store_true", help="replace the connection this server has now")
+    add("disconnect", cmd_disconnect, "end the connection with the website")
     add("status", cmd_status, "is everything running, and what happened today")
     add("incidents", cmd_incidents, "list recent incidents").add_argument("--limit", type=int, default=30)
     add("show", cmd_show, "everything about one incident").add_argument("id", type=int)
