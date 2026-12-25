@@ -1,0 +1,10 @@
+[Unit]
+Description=Update Suricata attack signatures every day
+
+[Timer]
+OnCalendar=*-*-* 02:15
+RandomizedDelaySec=45m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

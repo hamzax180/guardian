@@ -1,0 +1,33 @@
+# A web firewall in front of a website that runs in Docker or on another port.
+#
+#   1. Move your site off port 80, for example to 127.0.0.1:3000.
+#   2. Set BACKEND below to that address.
+#   3. sudo install -d -o 101 -g 101 -m 750 /var/log/guardian-waf/docker
+#   4. sudo docker compose up -d
+#
+# Guardian reads the attack log by itself and blocks repeat attackers.
+services:
+  waf:
+    image: owasp/modsecurity-crs:nginx-alpine
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      # For HTTPS, uncomment this line and the two certificate lines under volumes.
+      # - "443:8443"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      BACKEND: http://host.docker.internal:3000
+      BLOCKING_PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      MODSEC_RESP_BODY_ACCESS: "off"
+      # Uploads over 13 MB are refused. To allow bigger ones, uncomment this and set the size in bytes. While one
+      # is being checked it needs about 12 times its size in memory.
+      # MODSEC_REQ_BODY_LIMIT: "30000000"
+      MODSEC_AUDIT_LOG_PARTS: ABHZ
+      MODSEC_AUDIT_LOG_FORMAT: JSON
+      MODSEC_AUDIT_LOG: /var/log/guardian-waf/audit.json
+    volumes:
+      - /var/log/guardian-waf/docker:/var/log/guardian-waf
+      # - /etc/letsencrypt/live/YOUR_DOMAIN/fullchain.pem:/etc/nginx/conf/server.crt:ro
+      # - /etc/letsencrypt/live/YOUR_DOMAIN/privkey.pem:/etc/nginx/conf/server.key:ro

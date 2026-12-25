@@ -1,0 +1,23 @@
+# Used in a site with: import guardian_waf
+# It needs "order coraza_waf first" in the global options, so no handle block can run before it.
+# Without that line Caddy refuses to start, rather than starting unprotected.
+(guardian_waf) {
+	log
+	coraza_waf {
+		load_owasp_crs
+		directives `
+			Include @coraza.conf-recommended
+			Include @crs-setup.conf.example
+			Include @owasp_crs/*.conf
+			SecRuleEngine On
+			SecResponseBodyAccess Off
+			SecRequestBodyLimit 67108864
+			SecRequestBodyLimitAction ProcessPartial
+			SecAuditEngine RelevantOnly
+			SecAuditLogParts ABHZ
+			SecAuditLogType Serial
+			SecAuditLogFormat JSON
+			SecAuditLog /var/log/guardian-waf/audit.json
+		`
+	}
+}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05070e">
+<title>Guardian</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5a13.5 13.5 0 0 1 11.7 6.75M29.4 14.6A13.5 13.5 0 0 1 18.3 29.3M13.7 29.3A13.5 13.5 0 0 1 4.3 9.25"/><circle cx="16" cy="16" r="4.5"/></svg>
+    <h1>Guardian</h1><span id="host"></span>
+  </div>
+  <p id="health" role="status">Connecting...</p>
+  <div class="switch" id="range" role="group" aria-label="Time range" hidden>
+    <button data-hours="24" aria-pressed="true">24 hours</button>
+    <button data-hours="168" aria-pressed="false">7 days</button>
+    <button data-hours="720" aria-pressed="false">30 days</button>
+  </div>
+  <button id="lock" class="danger" hidden></button>
+</header>
+<section id="door" hidden>
+  <h2 id="door-title"></h2>
+  <p id="door-text"></p>
+  <code id="door-command" hidden></code>
+</section>
+<main id="main" hidden>
+  <section class="commander" id="commander">
+    <div class="body">
+      <canvas id="robot" role="img" aria-label="The Commander, a robot that leads the AI defenders"></canvas>
+      <div class="under"><p id="mood"></p><button type="button" id="hush" class="small" hidden>Stop talking</button><button type="button" id="voice" class="small" aria-pressed="false" hidden>Turn on voice</button><select id="voices" aria-label="Voice" hidden></select></div>
+    </div>
+    <div class="speech">
+      <h2 id="headline"></h2>
+      <div class="lead"><p id="lead"></p><button id="see" hidden>Show them</button></div>
+      <div id="said" role="log" tabindex="0" aria-label="What the Commander says"></div>
+      <form id="talk">
+        <label for="question">Ask the Commander</label>
+        <div class="field"><input id="question" maxlength="500" autocomplete="off" placeholder="Did anyone get in last night?"><button id="send">Ask</button></div>
+      </form>
+      <div class="ideas" id="ideas">
+        <button type="button" data-ask="Give me your situation report: what happened in the last 24 hours, what did your team decide, and what should I do first?">Report to me</button><button type="button">What should I fix first?</button><button type="button">Who attacked me the most today?</button><button type="button">Is any program acting strangely?</button>
+      </div>
+      <p class="note" id="talk-note"></p>
+    </div>
+  </section>
+  <section class="stage">
+    <dl id="figures"></dl>
+    <figure class="ring">
+      <div class="disc"><div id="sweep"></div><svg id="ring" viewBox="-316 -316 632 632" role="img"></svg></div>
+      <figcaption id="ring-note"></figcaption>
+    </figure>
+    <section class="guards">
+      <h2>On guard</h2><ul id="guards" class="checks"></ul>
+    </section>
+  </section>
+  <section id="team" hidden>
+    <div class="tools">
+      <h2>AI defenders</h2>
+      <p id="team-now" role="status"></p>
+      <form id="hunt"><label for="hunt-topic">Search for</label><select id="hunt-topic"></select><button id="hunt-go">Search now</button></form>
+    </div>
+    <div class="board" id="board">
+      <svg id="wires" aria-hidden="true"></svg>
+      <div id="crew"></div><div id="critic"></div><div id="decision"></div>
+    </div>
+    <div class="grid two after">
+      <section><h3>Their cases</h3><table id="cases"><thead><tr><th>When</th><th>About</th><th>Result</th></tr></thead><tbody></tbody></table></section>
+      <section><h3>What they learned</h3><div id="learned"></div><h3 class="use">Used today</h3><div id="spent"></div></section>
+    </div>
+  </section>
+  <section><h2>Daily checks</h2><ul id="checks" class="checks wide"></ul></section>
+  <div class="grid">
+    <section><h2>Attack events</h2><p class="note" id="attacks-sub"></p><div id="attacks" class="plot"></div></section>
+    <section><h2>How they attack</h2><p class="note">Events by type</p><div id="kinds"></div></section>
+  </div>
+  <section id="incidents-part">
+    <div class="tools">
+      <h2>Incidents</h2>
+      <div class="chips" id="severities" role="group" aria-label="Show only"></div>
+      <input id="search" type="search" placeholder="Search" aria-label="Search incidents">
+    </div>
+    <table id="incidents"><thead><tr><th>Severity</th><th>What happened</th><th>From</th><th>Got in?</th><th class="n">Events</th><th class="n">Last seen</th></tr></thead><tbody></tbody></table>
+    <p class="note" id="incidents-sub"></p>
+    <button id="more" hidden></button>
+  </section>
+  <div class="grid two">
+    <section><h2>Most active attackers</h2><p class="note">Addresses with the most events</p>
+      <table id="sources"><thead><tr><th>Address</th><th>What</th><th class="n">Events</th></tr></thead><tbody></tbody></table></section>
+    <section><h2>Blocked now</h2><p class="note" id="blocks-sub"></p>
+      <table id="blocks"><thead><tr><th>Address</th><th>Until</th><th>Why</th><th></th></tr></thead><tbody></tbody></table>
+      <form id="block"><label for="block-ip">Block an address for 30 days</label><div class="field"><input id="block-ip" autocomplete="off" placeholder="203.0.113.7"><button>Block</button></div></form></section>
+  </div>
+  <section><h2>Website visits</h2><p class="note" id="visits-sub"></p><div id="visits" class="plot"></div></section>
+</main>
+<dialog id="detail"><form method="dialog"><button class="close">Close</button></form><div id="detail-body"></div></dialog>
+<dialog id="ask"><p id="ask-text"></p><div class="row"><button id="ask-no">Cancel</button><button id="ask-yes" class="danger"></button></div></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="/shapes.js"></script>
+<script src="/robot.js"></script>
+<script src="/team.js"></script>
+<script src="/commander.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

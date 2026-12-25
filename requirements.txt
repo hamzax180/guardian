@@ -1,0 +1,2 @@
+anthropic==2.25.0
+tomli==2.0.2; python_version < "3.11"

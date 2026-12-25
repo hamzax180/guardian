@@ -1,0 +1,75 @@
+# Guardian settings. After a change: sudo systemctl restart guardian
+# Everything not listed here uses the default in guardian/config.py.
+
+# Block attackers automatically. false = only report.
+auto_block = true
+
+# Addresses that are never blocked: yours, your office, your proxy or CDN.
+never_block = [@NEVER_BLOCK@]
+
+# How long each block lasts, in seconds: first time, second time, and so on.
+block_durations = [3600, 21600, 86400, 604800]
+
+# The least serious incident that is sent to you: low, medium, high or critical.
+notify_min_severity = "medium"
+notify_max_per_hour = 30
+
+# The AI analyst. The limits cap what it can cost.
+ai_enabled = true
+# The name decides who reads your log excerpts. Change it with `sudo guardian setup`, which also asks for the key.
+#   Claude:   claude-opus-5-6
+#   DeepSeek: deepseek-v4-pro, or the cheaper deepseek-flash
+ai_model = "claude-opus-5-6"
+ai_max_per_hour = 10
+ai_max_per_day = 50
+# Serious incidents get a closer look, which takes up to 6 requests instead of 1.
+ai_investigations_per_day = 10
+# All AI work together stops at this many tokens a day.
+ai_tokens_per_day = 1500000
+
+# The AI team: several AIs investigate a serious incident together and check each other.
+ai_team = true
+ai_team_cases_per_day = 6
+# How often the hunter searches for what raised no alarm. 0 turns that off.
+ai_hunt_hours = 24
+# Let the team block an address for one day by itself. Only one that was caught attacking and never logged in.
+ai_may_block = false
+
+# Fake services that nobody has a reason to touch. A port you already use is skipped.
+trap_ports = [23, 2323, 1433, 3389, 5555, 5900]
+# A fake password file. You are told when anyone opens it.
+decoy_files = ["/root/passwords-backup.txt"]
+
+# Freeze a program that makes your files unreadable. Nothing is lost, and you can let it continue.
+auto_freeze = true
+
+# End a remote-control shell and block its address at once, without asking.
+auto_kill = true
+# Lock the server down by itself when a break-in is recognised. Your website goes offline while it lasts.
+auto_lockdown = false
+lockdown_minutes = 60
+
+# The private web page (sudo guardian dashboard). 0 turns it off.
+dashboard_port = 8787
+
+# Folders with your website files, checked for web shells.
+web_roots = ["/var/www"]
+
+# Add your own logs if your site writes them elsewhere ("combined" or Caddy format). Containers that face the internet are found by themselves.
+access_logs = ["/var/log/nginx/*access*.log", "/var/log/apache2/*access*.log", "/var/log/caddy/*.log"]
+
+# Your website's address, so Guardian can look for leaked files and changed pages the way a visitor would.
+# websites = ["https://example.com"]
+
+# Where your backups end up. You are told when they stop, shrink or cannot be read.
+# backup_files = ["/srv/backups/*.sql.gz"]
+backup_max_age_days = 2
+
+# A copy of every event on a second machine, which an intruder here cannot delete. tls://, tcp:// or udp://
+# remote_log = "tls://logs.example.com:6514"
+# An address to visit every 5 minutes. The service behind it warns you when this server goes silent.
+# heartbeat_url = "https://hc-ping.com/..."
+
+# Server time, 0 to 23.
+daily_scan_hour = 3
+daily_report_hour = 9

@@ -1,0 +1,10 @@
+[Unit]
+Description=Update Suricata attack signatures
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/suricata-update --suricata-conf /etc/suricata/guardian.yaml --no-test
+ExecStart=/usr/bin/suricata -T -c /etc/suricata/guardian.yaml
+ExecStart=/usr/bin/suricatasc -c ruleset-reload-nonblocking

@@ -1,0 +1,41 @@
+[Unit]
+Description=Guardian 24/7 security agent
+Documentation=file:/opt/guardian/README.md
+After=network-online.target nftables.service docker.service
+Wants=network-online.target
+# Never give up restarting
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+WorkingDirectory=/opt/guardian/app
+EnvironmentFile=-/etc/guardian/secrets.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/opt/guardian/venv/bin/python -m guardian run
+Restart=always
+RestartSec=5
+# Restarted if it stops proving it is alive
+WatchdogSec=120
+TimeoutStartSec=120
+# Tell Guardian to stop first, so its helpers are not cut off underneath it
+KillMode=mixed
+TimeoutStopSec=20
+StateDirectory=guardian
+StateDirectoryMode=0700
+
+# CAP_SYS_ADMIN is needed to see which program writes a file, and to look at connections inside containers.
+# It has to be root to read every log and set firewall rules, so it is confined instead
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN CAP_SYS_PTRACE CAP_SYS_NICE CAP_KILL CAP_NET_BIND_SERVICE CAP_SYS_ADMIN
+
+[Install]
+WantedBy=multi-user.target
